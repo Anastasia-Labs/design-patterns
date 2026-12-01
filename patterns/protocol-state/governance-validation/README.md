@@ -59,14 +59,31 @@ that many integers. Verify the one-unit difference and compare the reconstructed
 target with the model in the governance action. Authenticate the **baseline** against
 the submitting transaction's language view using the hash checks below. The proposal
 procedure establishes what governance is being asked to change. The baseline proof
-establishes the starting point for that change.
+establishes the starting point for that change. The governance deposit's return
+credential must match the proposer's staking credential.
 
-Use a bounded submission interval. In the Conway profile described here it spans at
-most ten minutes. The deadline is its upper bound plus the lifespan in the inline
-datum of an NFT-authenticated reference input. This is trusted configuration. Allow
-the ratification period plus an epoch for enactment and recording passage, with
-additional time for any expected delays. The governance deposit's return credential
-must match the proposer's staking credential.
+### Proposal expiry
+
+At submission, the registry checks that the deadline in the proposal datum equals the
+upper bound of the transaction's validity interval plus the configured lifespan. The
+submission interval spans at most ten minutes. The lifespan should cover the ratification
+period plus an epoch for enactment and recording passage, with time for any expected
+delays. Each proposal keeps the deadline recorded at submission.
+
+**Design weakness.** The registry verifies the configuration NFT in a reference input
+and reads the lifespan from that output's inline datum. It trusts that integer without
+checking it against the ledger's governance-action lifetime. While a multisig controls the
+configuration UTxO, its quorum can change the lifespan for new proposals. If the
+lifespan is too short, a proposal can expire before passage can be recorded. If it is
+too long, the proposal can reserve its cost-model index beyond the intended window,
+and a later enactment of the same complete model can still count as passage.
+
+CIP-212 is a pending proposal to address this weakness. A transaction could list the
+expected governance action ID in `required_enactments`. For a transaction marked
+valid, the ledger would check the list in phase 1 against its record of actions
+enacted since activation. A contract could then check for the expected ID in Plutus
+`TxInfo` and prove passage without relying on a multisig-set lifespan or a cost-model match.
+[Plutus Core Required Governance Enactments][cip-212]
 
 ## Authenticate the live cost model
 
@@ -79,7 +96,7 @@ can therefore verify the following two equalities from the transaction's CBOR by
 
 ```text
 BLAKE2b-256(redeemer bytes || datum witness bytes || language view bytes) = claimed script-data hash
-BLAKE2b-256(reconstructed body with that hash in field 11)               = transaction ID from context
+BLAKE2b-256(reconstructed body with that hash in field 11)                = transaction ID from context
 ```
 
 The builder puts the claimed hash in the new proposal's inline datum at submission and
@@ -168,6 +185,11 @@ script's hash. The passed-proposal datum carries the proposal-specific script ha
 [Registry and proof implementation][implementation] ·
 [CBOR and language-view serialization][serialization] · [Governed contract example][subject]
 
+The `governance_parameters` multisig sets the initial lifespan in the UTxO carrying
+the `GOV_ACTION_LIFESPAN` NFT. Its quorum can update the datum while the NFT is held
+there. The controller accepts any integer.
+[Lifespan controller][lifespan-controller] · [Lifespan tests][lifespan-tests]
+
 The signed SanchoNet example uses application fee doubling as its final action. Its
 Plutus V3 cost model has 350 entries. Index 294 changes from 1,964,219 to 1,964,220.
 The identifiers and hashes below show their first 16 hexadecimal digits. The linked
@@ -191,9 +213,12 @@ For transaction 13, hash the body from the signed CBOR and inspect the burn and 
 withdrawals in that body.
 
 [cip-1694]: https://cips.cardano.org/cip/CIP-1694
+[cip-212]: https://github.com/cardano-foundation/CIPs/pull/1326
 [ledger-body]: https://github.com/IntersectMBO/cardano-ledger/blob/1210d37fe6bdef32e85179ae08b7e1e8cfd75273/eras/conway/impl/cddl/data/conway.cddl#L107-L128
 [ledger-hash]: https://github.com/IntersectMBO/cardano-ledger/blob/1210d37fe6bdef32e85179ae08b7e1e8cfd75273/eras/conway/impl/cddl/data/conway.cddl#L553-L582
 [implementation]: https://github.com/Anastasia-Labs/aiken-design-patterns/blob/808d7dfec9571671567b862fb1c78d5e31ac6d57/lib/aiken-design-patterns/governance-validation.ak
+[lifespan-controller]: https://github.com/Anastasia-Labs/aiken-design-patterns/blob/808d7dfec9571671567b862fb1c78d5e31ac6d57/validators/governance-validation.ak#L185-L229
+[lifespan-tests]: https://github.com/Anastasia-Labs/aiken-design-patterns/blob/808d7dfec9571671567b862fb1c78d5e31ac6d57/validators/tests/contracts/governance-validation/parameters.ak#L916-L954
 [serialization]: https://github.com/Anastasia-Labs/aiken-design-patterns/blob/808d7dfec9571671567b862fb1c78d5e31ac6d57/lib/aiken-design-patterns/transaction-serialization.ak#L38-L148
 [subject]: https://github.com/Anastasia-Labs/aiken-design-patterns/blob/808d7dfec9571671567b862fb1c78d5e31ac6d57/validators/examples/governance-validation.ak#L34-L97
 [fee-action]: https://github.com/Anastasia-Labs/aiken-design-patterns/blob/808d7dfec9571671567b862fb1c78d5e31ac6d57/validators/examples/governance-validation.ak#L158-L204
