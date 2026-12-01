@@ -22,6 +22,8 @@ This project is dedicated to simplifying complex Plutus smart contract design pa
 
 Each of the following documents provides a deep dive into the specific design patterns and features implemented in the libraries:
 
+- [Proxy / Dynamic Parameters](patterns/protocol-state/proxy-dynamic-parameters/README.md) explains how a configuration NFT lets a contract read updatable parameters and delegate validation to the currently selected script.
+- [Governance Validation](patterns/protocol-state/governance-validation/README.md) explains how a contract can verify an enacted cost-model change and use it to authorize an application action.
 - [ENUM REDEEMERS](enum-redeemers/ENUM-REDEEMERS.md): Explores the implementation of PlutusTypeEnum Redeemers for efficient data encoding.
 - [STAKE VALIDATOR](stake-validator/STAKE-VALIDATOR.md): Details the abstraction of transaction level validation through Stake Validators.
 - [STRICT-AND-CHECKS](strict-and-checks/STRICT-AND-CHECKS.md): Discusses the framework for strict boolean validation checks.
